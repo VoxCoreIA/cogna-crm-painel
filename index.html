@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Atendimento &amp; CRM — VoxCore IA × Cogna</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useCallback, useMemo } = React;
+
+// ---------------------------------------------------------------------------
+// Identidade visual VoxCore IA
+// ---------------------------------------------------------------------------
+const NAVY = '#0B1B33';
+const PURPLE = '#534AB7';
+const PURPLE_LIGHT = '#EEEDFE';
+const TEAL = '#0F6E56';
+const TEAL_LIGHT = '#E1F5EE';
+const BLUE = '#2E5C8A';
+const BLUE_LIGHT = '#E6F1FB';
+const AMBER = '#9A6A1E';
+const AMBER_LIGHT = '#FDF3E3';
+const ROSE = '#9B4A3F';
+const ROSE_LIGHT = '#FAECE7';
+const GRAY_TEXT = '#64748B';
+
+const ESPECIALISTAS = ['Elielton Fontes', 'Daniel Vieira', 'Ana Carlesso', 'Angelo do Nascimento', 'Lauro Honório', 'Carlos Marth'];
+
+const MOTIVOS_DECLINIO = [
+  'Cidade não é target neste momento',
+  'Sem estrutura, sem disponibilidade de investimento',
+  'Sem disponibilidade de investimento, com estrutura',
+  'Sem interesse no negócio, com estrutura e/ou com disponibilidade de investimento',
+  'Falta de retorno estágio Cadastro',
+  'Falta de retorno estágio Intenção sem reunião',
+  'Falta de retorno após reunião',
+  'Falta de retorno estágio Negociação',
+  'No-show estágio Intenção/MQL',
+  'Número não existe/errado',
+  'Lead não qualificado',
+  'Contato Duplicado',
+  'Outros interesses (negócios, ofertas, oportunidades, etc.)',
+];
+
+const COLUNAS = [
+  { id: 'atendimento', label: 'Em atendimento (Eliza)', accent: BLUE, bg: BLUE_LIGHT },
+  { id: 'intencao_mql', label: 'Intenção / MQL', accent: PURPLE, bg: PURPLE_LIGHT },
+  { id: 'transferido_humano', label: 'Transferido p/ humano', accent: AMBER, bg: AMBER_LIGHT },
+  { id: 'declinado', label: 'Declinado', accent: ROSE, bg: ROSE_LIGHT },
+];
+
+// ---------------------------------------------------------------------------
+// Ícones (SVG simples, sem dependência de pacote externo)
+// ---------------------------------------------------------------------------
+function Icon({ path, size = 16, color = 'currentColor', strokeWidth = 2 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
+         strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+      {path}
+    </svg>
+  );
+}
+const IconSettings = (p) => <Icon {...p} path={<><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></>} />;
+const IconRefresh = (p) => <Icon {...p} path={<><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></>} />;
+const IconSearch = (p) => <Icon {...p} path={<><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></>} />;
+const IconX = (p) => <Icon {...p} path={<><path d="M18 6 6 18"/><path d="m6 6 12 12"/></>} />;
+const IconPhone = (p) => <Icon {...p} path={<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>} />;
+const IconMail = (p) => <Icon {...p} path={<><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></>} />;
+const IconMapPin = (p) => <Icon {...p} path={<><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></>} />;
+const IconClock = (p) => <Icon {...p} path={<><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></>} />;
+const IconAlert = (p) => <Icon {...p} path={<><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></>} />;
+const IconCheck = (p) => <Icon {...p} path={<><path d="M21.801 10A10 10 0 1 1 17 3.335"/><path d="m9 11 3 3L22 4"/></>} />;
+const IconArrows = (p) => <Icon {...p} path={<><path d="m17 3 4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="m7 21-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></>} />;
+const IconMsgPlus = (p) => <Icon {...p} path={<><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="12" y1="7" x2="12" y2="13"/><line x1="9" y1="10" x2="15" y2="10"/></>} />;
+const IconXCircle = (p) => <Icon {...p} path={<><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></>} />;
+const IconWifi = (p) => <Icon {...p} path={<><path d="M5 13a10 10 0 0 1 14 0"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M2 8.82a15 15 0 0 1 20 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></>} />;
+const IconWifiOff = (p) => <Icon {...p} path={<><line x1="2" y1="2" x2="22" y2="22"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M2 8.82a15 15 0 0 1 4.17-2.65"/><path d="M10.66 5c4.5-.42 8.13.1 11.34 2.66"/><path d="M16.85 11.25a10 10 0 0 1 2.22 1.68"/><path d="M5 13a10 10 0 0 1 5.24-2.76"/><line x1="12" y1="20" x2="12.01" y2="20"/></>} />;
+const IconBuilding = (p) => <Icon {...p} path={<><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/></>} />;
+
+function iniciais(nome) {
+  if (!nome) return '—';
+  return nome.split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+}
+function tempoRelativo(ts) {
+  if (!ts) return '—';
+  const diffMs = Date.now() - ts;
+  const min = Math.floor(diffMs / 60000);
+  if (min < 1) return 'agora mesmo';
+  if (min < 60) return `há ${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `há ${h}h`;
+  return `há ${Math.floor(h / 24)}d`;
+}
+function formatarData(ts) {
+  if (!ts) return '—';
+  const d = new Date(ts);
+  return d.toLocaleDateString('pt-BR') + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}
+function ultimaAtividade(lead) {
+  const tl = lead.timeline || [];
+  if (tl.length === 0) return lead.criadoEm || 0;
+  return tl[tl.length - 1].ts;
+}
+
+function useApi(config) {
+  return useCallback(async (path, opts = {}) => {
+    if (!config.url || !config.key) throw new Error('API não configurada');
+    const res = await fetch(`${config.url.replace(/\/$/, '')}${path}`, {
+      ...opts,
+      headers: { 'Content-Type': 'application/json', 'x-api-key': config.key, ...(opts.headers || {}) },
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(data?.erro || `Erro ${res.status}`);
+    return data;
+  }, [config.url, config.key]);
+}
+
+function Avatar({ nome, size = 36 }) {
+  return (
+    <div className="rounded-full flex items-center justify-center font-semibold text-white shrink-0"
+         style={{ width: size, height: size, fontSize: size * 0.36, background: `linear-gradient(135deg, ${PURPLE}, ${NAVY})` }}>
+      {iniciais(nome)}
+    </div>
+  );
+}
+
+function Toast({ toast, onClose }) {
+  if (!toast) return null;
+  const isErro = toast.tipo === 'erro';
+  return (
+    <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-lg px-4 py-3 text-sm text-white shadow-lg"
+         style={{ background: isErro ? ROSE : TEAL }}>
+      {isErro ? <IconAlert size={16} /> : <IconCheck size={16} />}
+      <span>{toast.texto}</span>
+      <button onClick={onClose} className="ml-2 opacity-70 hover:opacity-100"><IconX size={14} /></button>
+    </div>
+  );
+}
+
+function TelaConfig({ config, onSalvar, onFechar, podeFechar }) {
+  const [url, setUrl] = useState(config.url || '');
+  const [key, setKey] = useState(config.key || '');
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+        <div className="mb-4 flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl" style={{ background: NAVY }}>
+            <IconSettings size={20} color="white" />
+          </div>
+          <div>
+            <h2 className="text-base font-semibold" style={{ color: NAVY }}>Conectar ao backend</h2>
+            <p className="text-xs" style={{ color: GRAY_TEXT }}>Configure a URL e a chave da API do CRM interno</p>
+          </div>
+        </div>
+        <label className="mb-1 block text-xs font-medium" style={{ color: GRAY_TEXT }}>URL do backend</label>
+        <input value={url} onChange={e => setUrl(e.target.value)} placeholder="https://seu-backend.netlify.app"
+               className="mb-3 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-[#534AB7] focus:ring-2 focus:ring-[#534AB7]/20" />
+        <label className="mb-1 block text-xs font-medium" style={{ color: GRAY_TEXT }}>Chave de API (x-api-key)</label>
+        <input value={key} onChange={e => setKey(e.target.value)} type="password" placeholder="CRM_API_KEY ou CRM_API_KEY_READONLY"
+               className="mb-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-[#534AB7] focus:ring-2 focus:ring-[#534AB7]/20" />
+        <p className="mb-4 text-[11px] leading-snug" style={{ color: GRAY_TEXT }}>
+          Guardado só neste navegador (localStorage), não é enviado a mais ninguém.
+        </p>
+        <div className="flex gap-2">
+          {podeFechar && (
+            <button onClick={onFechar} className="flex-1 rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50">Cancelar</button>
+          )}
+          <button onClick={() => onSalvar({ url: url.trim(), key: key.trim() })} disabled={!url.trim() || !key.trim()}
+                  className="flex-1 rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-40" style={{ background: PURPLE }}>
+            Conectar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CartaoLead({ lead, onClick }) {
+  return (
+    <button onClick={onClick} className="w-full rounded-xl border border-gray-200 bg-white p-3 text-left shadow-sm transition hover:shadow-md hover:-translate-y-0.5">
+      <div className="mb-2 flex items-start gap-2.5">
+        <Avatar nome={lead.nomeCompleto || lead.nome} size={32} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold" style={{ color: NAVY }}>{lead.nomeCompleto || lead.nome || 'Sem nome'}</p>
+          {(lead.cidade || lead.uf) && (
+            <p className="flex items-center gap-1 truncate text-xs" style={{ color: GRAY_TEXT }}>
+              <IconMapPin size={11} />{lead.cidade}{lead.uf ? `/${lead.uf}` : ''}
+            </p>
+          )}
+        </div>
+      </div>
+      <div className="flex items-center justify-between">
+        <span className="truncate text-[11px]" style={{ color: GRAY_TEXT }}>{lead.especialista || 'Sem consultor'}</span>
+        <span className="flex items-center gap-1 whitespace-nowrap text-[11px]" style={{ color: GRAY_TEXT }}>
+          <IconClock size={11} />{tempoRelativo(ultimaAtividade(lead))}
+        </span>
+      </div>
+      {lead.nivelQualificacao && (
+        <div className="mt-2 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ background: TEAL_LIGHT, color: TEAL }}>
+          {lead.nivelQualificacao}
+        </div>
+      )}
+    </button>
+  );
+}
+
+function PainelDetalhe({ lead, onFechar, api, onAtualizado, notificar }) {
+  const [nota, setNota] = useState('');
+  const [enviandoNota, setEnviandoNota] = useState(false);
+  const [reatribuindo, setReatribuindo] = useState(false);
+  const [declinando, setDeclinando] = useState(false);
+  const [motivoDeclinio, setMotivoDeclinio] = useState(MOTIVOS_DECLINIO[0]);
+  const [mostrarDeclinio, setMostrarDeclinio] = useState(false);
+  const [mostrarReatribuir, setMostrarReatribuir] = useState(false);
+  const [novoEspecialista, setNovoEspecialista] = useState(lead.especialista || ESPECIALISTAS[0]);
+
+  async function executarAcao(acao, extra, mensagemSucesso) {
+    try {
+      await api(`/api/leads?id=${lead.id}`, { method: 'PATCH', body: JSON.stringify({ acao, ...extra }) });
+      notificar(mensagemSucesso, 'sucesso');
+      onAtualizado();
+    } catch (e) { notificar(e.message, 'erro'); }
+  }
+  async function enviarNota() {
+    if (!nota.trim()) return;
+    setEnviandoNota(true);
+    await executarAcao('adicionar_nota', { texto: nota.trim() }, 'Nota adicionada');
+    setNota(''); setEnviandoNota(false);
+  }
+  async function reatribuir() {
+    setReatribuindo(true);
+    await executarAcao('reatribuir', { especialista: novoEspecialista }, `Reatribuído para ${novoEspecialista}`);
+    setReatribuindo(false); setMostrarReatribuir(false);
+  }
+  async function declinar() {
+    setDeclinando(true);
+    await executarAcao('declinar', { motivo: motivoDeclinio }, 'Lead declinado');
+    setDeclinando(false); setMostrarDeclinio(false);
+  }
+
+  const timelineOrdenado = [...(lead.timeline || [])].sort((a, b) => b.ts - a.ts);
+
+  return (
+    <div className="fixed inset-0 z-40 flex justify-end bg-black/30" onClick={onFechar}>
+      <div className="flex h-full w-full max-w-lg flex-col bg-white shadow-2xl" onClick={e => e.stopPropagation()}>
+        <div className="flex items-start gap-3 border-b border-gray-100 p-5">
+          <Avatar nome={lead.nomeCompleto || lead.nome} size={44} />
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-lg font-bold" style={{ color: NAVY }}>{lead.nomeCompleto || lead.nome || 'Sem nome'}</h2>
+            <p className="text-xs" style={{ color: GRAY_TEXT }}>{lead.especialista || 'Sem consultor atribuído'}</p>
+          </div>
+          <button onClick={onFechar} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600"><IconX size={18} /></button>
+        </div>
+        <div className="flex-1 overflow-y-auto p-5">
+          <div className="mb-5 space-y-2 rounded-xl bg-gray-50 p-3.5 text-sm">
+            {lead.telefone && <div className="flex items-center gap-2" style={{ color: NAVY }}><IconPhone size={14} style={{ color: GRAY_TEXT }} />{lead.telefone}</div>}
+            {lead.email && <div className="flex items-center gap-2" style={{ color: NAVY }}><IconMail size={14} style={{ color: GRAY_TEXT }} />{lead.email}</div>}
+            {(lead.cidade || lead.uf) && <div className="flex items-center gap-2" style={{ color: NAVY }}><IconMapPin size={14} style={{ color: GRAY_TEXT }} />{lead.cidade}{lead.uf ? `/${lead.uf}` : ''}</div>}
+            {lead.areaAtuacao && <div className="flex items-center gap-2" style={{ color: NAVY }}><IconBuilding size={14} style={{ color: GRAY_TEXT }} />{lead.areaAtuacao}</div>}
+          </div>
+          <div className="mb-5 flex flex-wrap gap-2">
+            <button onClick={() => setMostrarReatribuir(v => !v)} className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium hover:bg-gray-50" style={{ color: PURPLE }}>
+              <IconArrows size={13} />Reatribuir
+            </button>
+            {lead.status !== 'declinado' && (
+              <button onClick={() => setMostrarDeclinio(v => !v)} className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium hover:bg-gray-50" style={{ color: ROSE }}>
+                <IconXCircle size={13} />Declinar
+              </button>
+            )}
+          </div>
+          {mostrarReatribuir && (
+            <div className="mb-5 rounded-xl border border-gray-200 p-3">
+              <label className="mb-1.5 block text-xs font-medium" style={{ color: GRAY_TEXT }}>Novo consultor responsável</label>
+              <select value={novoEspecialista} onChange={e => setNovoEspecialista(e.target.value)} className="mb-2 w-full rounded-lg border border-gray-200 px-2.5 py-1.5 text-sm">
+                {ESPECIALISTAS.map(e => <option key={e} value={e}>{e}</option>)}
+              </select>
+              <button onClick={reatribuir} disabled={reatribuindo} className="w-full rounded-lg py-1.5 text-sm font-semibold text-white disabled:opacity-50" style={{ background: PURPLE }}>
+                {reatribuindo ? 'Reatribuindo…' : 'Confirmar reatribuição'}
+              </button>
+            </div>
+          )}
+          {mostrarDeclinio && (
+            <div className="mb-5 rounded-xl border border-gray-200 p-3">
+              <label className="mb-1.5 block text-xs font-medium" style={{ color: GRAY_TEXT }}>Motivo do declínio</label>
+              <select value={motivoDeclinio} onChange={e => setMotivoDeclinio(e.target.value)} className="mb-2 w-full rounded-lg border border-gray-200 px-2.5 py-1.5 text-sm">
+                {MOTIVOS_DECLINIO.map(m => <option key={m} value={m}>{m}</option>)}
+              </select>
+              <button onClick={declinar} disabled={declinando} className="w-full rounded-lg py-1.5 text-sm font-semibold text-white disabled:opacity-50" style={{ background: ROSE }}>
+                {declinando ? 'Declinando…' : 'Confirmar declínio'}
+              </button>
+            </div>
+          )}
+          <div className="mb-5">
+            <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium" style={{ color: GRAY_TEXT }}>
+              <IconMsgPlus size={13} />Adicionar nota ao histórico
+            </label>
+            <textarea value={nota} onChange={e => setNota(e.target.value)} placeholder="Escreva uma observação sobre este lead…" rows={2}
+                      className="mb-2 w-full resize-none rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-[#534AB7] focus:ring-2 focus:ring-[#534AB7]/20" />
+            <button onClick={enviarNota} disabled={!nota.trim() || enviandoNota} className="rounded-lg px-4 py-1.5 text-sm font-semibold text-white disabled:opacity-40" style={{ background: NAVY }}>
+              {enviandoNota ? 'Salvando…' : 'Salvar nota'}
+            </button>
+          </div>
+          <div>
+            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide" style={{ color: GRAY_TEXT }}>Histórico de atendimento</h3>
+            {timelineOrdenado.length === 0 && <p className="text-sm italic" style={{ color: GRAY_TEXT }}>Nenhum evento registrado ainda.</p>}
+            <div className="space-y-3 border-l-2 pl-4" style={{ borderColor: '#E2E8F0' }}>
+              {timelineOrdenado.map((evento, i) => (
+                <div key={i} className="relative">
+                  <div className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full" style={{ background: PURPLE }} />
+                  <p className="text-[11px]" style={{ color: GRAY_TEXT }}>{formatarData(evento.ts)}</p>
+                  <p className="whitespace-pre-wrap text-sm" style={{ color: NAVY }}>{evento.texto}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function App() {
+  const [config, setConfig] = useState({ url: '', key: '' });
+  const [mostrarConfig, setMostrarConfig] = useState(false);
+  const [leads, setLeads] = useState([]);
+  const [carregando, setCarregando] = useState(false);
+  const [erro, setErro] = useState(null);
+  const [busca, setBusca] = useState('');
+  const [leadSelecionado, setLeadSelecionado] = useState(null);
+  const [toast, setToast] = useState(null);
+  const api = useApi(config);
+
+  const notificar = useCallback((texto, tipo = 'sucesso') => {
+    setToast({ texto, tipo });
+    setTimeout(() => setToast(null), 3500);
+  }, []);
+
+  useEffect(() => {
+    try {
+      const salvo = localStorage.getItem('crm-config');
+      if (salvo) setConfig(JSON.parse(salvo));
+      else setMostrarConfig(true);
+    } catch { setMostrarConfig(true); }
+  }, []);
+
+  const salvarConfig = useCallback((novaConfig) => {
+    setConfig(novaConfig);
+    setMostrarConfig(false);
+    try { localStorage.setItem('crm-config', JSON.stringify(novaConfig)); } catch {}
+  }, []);
+
+  const carregarLeads = useCallback(async () => {
+    if (!config.url || !config.key) return;
+    setCarregando(true); setErro(null);
+    try {
+      const data = await api('/api/leads');
+      setLeads(data.leads || []);
+    } catch (e) { setErro(e.message); }
+    setCarregando(false);
+  }, [api, config.url, config.key]);
+
+  useEffect(() => { carregarLeads(); }, [config.url, config.key]);
+
+  const leadsFiltrados = useMemo(() => {
+    const termo = busca.trim().toLowerCase();
+    if (!termo) return leads;
+    return leads.filter(l =>
+      (l.nomeCompleto || l.nome || '').toLowerCase().includes(termo) ||
+      (l.telefone || '').includes(termo) ||
+      (l.cidade || '').toLowerCase().includes(termo) ||
+      (l.especialista || '').toLowerCase().includes(termo)
+    );
+  }, [leads, busca]);
+
+  const porColuna = useCallback(status => leadsFiltrados.filter(l => l.status === status), [leadsFiltrados]);
+  const conectado = !!(config.url && config.key);
+
+  return (
+    <div className="flex h-screen flex-col bg-gray-50 font-sans">
+      <header className="flex items-center gap-3 border-b border-gray-200 bg-white px-5 py-3.5">
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg" style={{ background: NAVY }}>
+          <span className="text-sm font-bold text-white">VC</span>
+        </div>
+        <div className="mr-2">
+          <h1 className="text-sm font-bold leading-tight" style={{ color: NAVY }}>Atendimento & CRM</h1>
+          <p className="text-[11px] leading-tight" style={{ color: GRAY_TEXT }}>Expansão de Polos — VoxCore IA × Cogna</p>
+        </div>
+        <div className="ml-2 flex flex-1 items-center gap-2 rounded-lg bg-gray-100 px-3 py-1.5">
+          <IconSearch size={15} color={GRAY_TEXT} />
+          <input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar por nome, telefone, cidade ou consultor…"
+                 className="w-full bg-transparent text-sm outline-none" />
+        </div>
+        <span className="flex items-center gap-1.5 text-xs" style={{ color: conectado ? TEAL : ROSE }}>
+          {conectado ? <IconWifi size={14} /> : <IconWifiOff size={14} />}
+          {conectado ? 'Conectado' : 'Desconectado'}
+        </span>
+        <button onClick={carregarLeads} disabled={carregando} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100">
+          <IconRefresh size={16} className={carregando ? 'animate-spin' : ''} />
+        </button>
+        <button onClick={() => setMostrarConfig(true)} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"><IconSettings size={16} /></button>
+      </header>
+
+      {conectado && (
+        <div className="flex gap-3 overflow-x-auto border-b border-gray-100 bg-white px-5 py-2.5">
+          {COLUNAS.map(col => (
+            <div key={col.id} className="flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium" style={{ background: col.bg, color: col.accent }}>
+              <span className="h-1.5 w-1.5 rounded-full" style={{ background: col.accent }} />
+              {col.label}: {porColuna(col.id).length}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <main className="flex-1 overflow-hidden">
+        {!conectado ? (
+          <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl" style={{ background: PURPLE_LIGHT }}>
+              <IconWifiOff size={24} color={PURPLE} />
+            </div>
+            <h2 className="text-base font-semibold" style={{ color: NAVY }}>Conecte ao backend para começar</h2>
+            <button onClick={() => setMostrarConfig(true)} className="mt-2 rounded-lg px-4 py-2 text-sm font-semibold text-white" style={{ background: PURPLE }}>
+              Configurar conexão
+            </button>
+          </div>
+        ) : erro ? (
+          <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+            <IconAlert size={28} color={ROSE} />
+            <h2 className="text-base font-semibold" style={{ color: NAVY }}>Não consegui carregar os leads</h2>
+            <p className="max-w-md text-sm" style={{ color: GRAY_TEXT }}>{erro}</p>
+            <button onClick={carregarLeads} className="mt-1 rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium hover:bg-gray-50">Tentar novamente</button>
+          </div>
+        ) : (
+          <div className="flex h-full gap-4 overflow-x-auto p-5">
+            {COLUNAS.map(col => {
+              const itens = porColuna(col.id);
+              return (
+                <div key={col.id} className="flex w-72 shrink-0 flex-col rounded-xl bg-white/60">
+                  <div className="mb-3 flex items-center justify-between px-1">
+                    <span className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: col.accent }}>
+                      <span className="h-2 w-2 rounded-full" style={{ background: col.accent }} />{col.label}
+                    </span>
+                    <span className="text-xs font-medium" style={{ color: GRAY_TEXT }}>{itens.length}</span>
+                  </div>
+                  <div className="flex-1 space-y-2.5 overflow-y-auto pb-4">
+                    {!carregando && itens.length === 0 && (
+                      <div className="rounded-xl border border-dashed border-gray-200 p-6 text-center text-xs" style={{ color: GRAY_TEXT }}>Nenhum lead aqui</div>
+                    )}
+                    {itens.map(lead => <CartaoLead key={lead.id} lead={lead} onClick={() => setLeadSelecionado(lead)} />)}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </main>
+
+      {mostrarConfig && <TelaConfig config={config} onSalvar={salvarConfig} onFechar={() => setMostrarConfig(false)} podeFechar={conectado} />}
+      {leadSelecionado && (
+        <PainelDetalhe lead={leadSelecionado} onFechar={() => setLeadSelecionado(null)} api={api}
+                        onAtualizado={() => { carregarLeads(); setLeadSelecionado(null); }} notificar={notificar} />
+      )}
+      <Toast toast={toast} onClose={() => setToast(null)} />
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
